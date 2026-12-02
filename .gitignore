@@ -27,3 +27,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Antigravity 設定バックアップ
+.agents_backup_*/
