@@ -1405,30 +1405,37 @@ export default function App() {
 
   /**
    * Gemini API へリクエストを送信し、JSON レスポンスをパースして返す共通ヘルパー。
+   * 本番は Cloudflare Workers プロキシ（VITE_GEMINI_PROXY_URL）経由で API キーを秘匿する。
+   * ローカル開発時のみ VITE_GEMINI_API_KEY の直接呼び出しにフォールバックする。
    * モデル未対応時はフォールバックし、一時エラー (429/5xx) のみリトライする。
    */
   const callGeminiApi = async (payload) => {
+    const proxyUrl = (import.meta.env.VITE_GEMINI_PROXY_URL || '').trim().replace(/\/+$/, '');
     const activeKey = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
-    if (!activeKey) {
+    if (!proxyUrl && !activeKey) {
       throw new Error(
-        '現在 AI 機能を利用するための API キー（VITE_GEMINI_API_KEY / GitHub Secrets）が未設定です。'
+        '現在 AI 機能を利用するための接続先（VITE_GEMINI_PROXY_URL）が未設定です。'
       );
     }
 
     let lastErr = null;
     for (const model of GEMINI_MODELS) {
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const apiUrl = proxyUrl
+        ? `${proxyUrl}/api/gemini`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const delays = [1000, 2000];
 
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         try {
           const response = await fetch(apiUrl, {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': activeKey,
-            },
-            body: JSON.stringify(payload),
+            headers: proxyUrl
+              ? { 'Content-Type': 'application/json' }
+              : {
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': activeKey,
+                },
+            body: JSON.stringify(proxyUrl ? { model, payload } : payload),
           });
 
           if (!response.ok) {
