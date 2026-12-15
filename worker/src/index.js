@@ -34,7 +34,7 @@ export default {
     const cors = buildCorsHeaders(origin, allowed);
 
     if (request.method === 'OPTIONS') {
-      if (origin && !allowed.includes(origin)) {
+      if (!allowed.includes(origin)) { // 依頼元が無い・許可リストに無い依頼は断る（2026-12-15）
         return new Response('Forbidden origin', { status: 403 });
       }
       return new Response(null, { status: 204, headers: cors });
@@ -51,7 +51,7 @@ export default {
       return Response.json({ error: { message: 'Not Found' } }, { status: 404, headers: cors });
     }
 
-    if (origin && !allowed.includes(origin)) {
+    if (!allowed.includes(origin)) { // 依頼元が無い・許可リストに無い依頼は断る（2026-12-15）
       return Response.json({ error: { message: '許可されていないオリジンです' } }, { status: 403, headers: cors });
     }
 
